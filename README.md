@@ -28,7 +28,7 @@ The site is published through GitHub Pages after the workflow runs successfully 
 
 ## Data notes
 
-Price comparisons use sale prices from $10,000 to $5,000,000 inclusive, except Q2 and Q3's all-row ranking, which use every row with no price rule. Q4 uses valid-price sales in 2024 and 2025; Q5 uses rows with both list and contract dates; Q6 excludes nonpositive taxes and taxes at least 10% of sale price. Q7, Q8, and Q10 apply the same inclusive price scope; Q9 uses all rows with a sale date. Missing dates are not treated as zero days on market. See `docs/data_description_sheet.md` for dataset limitations and column definitions.
+Graded answers use sale prices from $10,000 to $5,000,000 inclusive, except Q2 and Q3, which use every row with no price rule. Q4 uses valid-price sales in 2024 and 2025; Q5 uses valid-price rows with both list and contract dates; Q6 reports the median per-sale tax-to-price ratio after excluding nonpositive taxes and taxes at least 10% of sale price. Q7, Q8, and Q10 apply the same inclusive price scope; Q9 counts valid-price sales by sale date. Missing dates are not treated as zero days on market. Cities are city and state together; campus areas use the university field. Ties are reported rather than silently broken. See `docs/data_description_sheet.md` for dataset limitations and column definitions.
 
 ## Tools we used
 

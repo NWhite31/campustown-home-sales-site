@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ten data-driven answers about home sales in college towns.">
-  <title>College-town home sales | Ten questions, answered</title>
+  <meta name="description" content="Explore college-town home sale prices, market timing, property taxes, and campus distance.">
+  <title>College-town home sales: prices, timing, taxes &amp; campus distance</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="assets/site.css">
   <script src="assets/site.js" defer></script>
@@ -13,8 +13,8 @@
   <main class="page">
     <header class="hero">
       <div class="eyebrow">College-town home sales</div>
-      <h1>Ten questions, answered.</h1>
-      <p class="intro">Explore sale prices, market timing, property taxes, and campus proximity across 18 cities and 11 university areas.</p>
+      <h1>College-town home sales: prices, timing, taxes &amp; campus distance</h1>
+      <p class="intro">Explore sale prices, market timing, property taxes, and campus proximity across the cities and university areas in the dataset.</p>
     </header>
 
     <section class="overview" aria-labelledby="overview-title">
@@ -29,7 +29,7 @@
         <div><dt>Campus areas</dt><dd id="stat-campuses">—</dd></div>
         <div><dt>Median sale price*</dt><dd id="stat-median">—</dd></div>
       </dl>
-      <p class="data-note">*Dataset overview and price comparisons use sales from $10,000 through $5,000,000, inclusive. Where a question specifies a different scope, its answer says so.</p>
+      <p class="data-note">*Graded answers use sale prices from $10,000 through $5,000,000, inclusive, except Q2 and Q3, which use all rows. Cities combine city and state; campus areas use the university field. Medians are used unless a question asks for a mean, and ties are reported.</p>
     </section>
 
     <div id="load-status" class="status" role="status">Loading the sales dataset…</div>
@@ -38,7 +38,7 @@
       <section class="question" aria-labelledby="q1-title">
         <div class="question-head"><span class="question-number">Q1</span><h2 id="q1-title">Which city has the highest median sale price?</h2></div>
         <p class="answer" id="q1-answer"></p>
-        <p class="muted">Every city; sales priced $10,000–$5,000,000, inclusive.</p>
+        <p class="muted">Cities are city and state together; sales priced $10,000–$5,000,000, inclusive.</p>
         <div class="chart" id="q1-chart"></div>
         <div class="table-wrap" id="q1-table"></div>
       </section>
@@ -62,7 +62,7 @@
       <section class="question" aria-labelledby="q4-title">
         <div class="question-head"><span class="question-number">Q4</span><h2 id="q4-title">How did median prices change by campus area?</h2></div>
         <p class="answer" id="q4-answer"></p>
-        <p class="muted">Percent change = (2025 median − 2024 median) ÷ 2024 median. Prices are $10,000–$5,000,000, inclusive.</p>
+        <p class="muted">Campus area is the university field. Percent change = (2025 median − 2024 median) ÷ 2024 median. Prices are $10,000–$5,000,000, inclusive.</p>
         <div class="chart" id="q4-chart"></div>
         <div class="table-wrap" id="q4-table"></div>
       </section>
@@ -70,7 +70,7 @@
       <section class="question" aria-labelledby="q5-title">
         <div class="question-head"><span class="question-number">Q5</span><h2 id="q5-title">Where do listed homes take longest to go under contract?</h2></div>
         <p class="answer" id="q5-answer"></p>
-        <p class="muted">Days on market is contract date minus list date. Only rows with both dates are used; a missing date is not zero.</p>
+        <p class="muted">Campus area is the university field. Days on market is contract date minus list date. Only valid-price rows with both dates are used; a missing date is not zero.</p>
         <div class="chart" id="q5-chart"></div>
         <div class="table-wrap" id="q5-table"></div>
       </section>
@@ -78,7 +78,7 @@
       <section class="question" aria-labelledby="q6-title">
         <div class="question-head"><span class="question-number">Q6</span><h2 id="q6-title">Which campus areas have the highest property-tax burden?</h2></div>
         <p class="answer" id="q6-answer"></p>
-        <p class="muted">For each area: sum of annual tax ÷ sum of sale price. Includes prices from $10,000–$5,000,000 and tax amounts greater than $0 but less than 10% of sale price.</p>
+        <p class="muted">Median per-sale annual tax ÷ sale price by campus area. Includes valid prices and tax amounts greater than $0 but less than 10% of sale price.</p>
         <div class="chart" id="q6-chart"></div>
         <div class="table-wrap" id="q6-table"></div>
       </section>
@@ -123,7 +123,7 @@
           </label>
         </div>
         <p class="answer" id="q9-answer" aria-live="polite"></p>
-        <p class="muted">Monthly counts include all rows with a sale date, regardless of sale price.</p>
+        <p class="muted">Monthly counts include valid-price sales with a sale date. Year and month come from the sale date.</p>
         <div class="chart" id="q9-chart"></div>
         <div class="table-wrap" id="q9-table"></div>
       </section>
@@ -142,7 +142,7 @@
           </label>
         </div>
         <p class="answer" id="q10-answer" aria-live="polite"></p>
-        <p class="muted">Median straight-line distance in miles and sales meeting all criteria. The budget is capped at $5,000,000; sale prices below $10,000 are excluded.</p>
+        <p class="muted">The answer and table show median straight-line distance; the histogram shows matching sales by distance. The budget is capped at $5,000,000 and prices must be at least $10,000.</p>
         <div class="chart" id="q10-chart"></div>
         <div class="table-wrap" id="q10-table"></div>
       </section>

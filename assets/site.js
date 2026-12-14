@@ -122,6 +122,12 @@ function groupBy(items, keyFunction) {
   return groups;
 }
 
+function joinLabels(labels) {
+  if (labels.length < 2) return labels.join("");
+  if (labels.length === 2) return labels.join(" and ");
+  return `${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}`;
+}
+
 function renderTable(id, headers, rows) {
   const head = headers.map(({ label, numeric = false }) =>
     `<th scope="col"${numeric ? ' class="numeric"' : ""}>${escapeHtml(label)}</th>`
@@ -332,6 +338,58 @@ function renderLineChart(id, entries) {
   document.querySelector(`#${id}`).innerHTML = svg;
 }
 
+function renderHistogram(id, values, maximumDistance) {
+  const usable = values.filter((value) => Number.isFinite(value) && value >= 0);
+  if (!usable.length) {
+    showChartMessage(id, "No matching sales are available to chart.");
+    return;
+  }
+
+  const binCount = Math.max(1, Math.floor(maximumDistance) + 1);
+  const counts = Array.from({ length: binCount }, () => 0);
+  usable.forEach((value) => {
+    counts[Math.min(Math.floor(value), binCount - 1)] += 1;
+  });
+
+  const width = 960;
+  const height = 390;
+  const margin = { top: 32, right: 30, bottom: 58, left: 70 };
+  const plotWidth = width - margin.left - margin.right;
+  const plotHeight = height - margin.top - margin.bottom;
+  const maxCount = Math.max(...counts, 1);
+  const x = (value) => margin.left + (value / binCount) * plotWidth;
+  const y = (value) => margin.top + (1 - value / maxCount) * plotHeight;
+  const tickStep = Math.max(1, Math.ceil(binCount / 4));
+  const distanceTicks = [...new Set([0, ...Array.from(
+    { length: Math.floor((binCount - 1) / tickStep) },
+    (_, index) => (index + 1) * tickStep
+  ), binCount])];
+  let svg = svgStart(width, height, "Histogram of eligible home distances from campus in one-mile bins");
+
+  const countTicks = [...new Set(Array.from({ length: 5 }, (_, tick) => Math.round((maxCount * tick) / 4)))];
+  countTicks.forEach((value) => {
+    const position = y(value);
+    svg += `<line class="gridline" x1="${margin.left}" y1="${position}" x2="${width - margin.right}" y2="${position}"></line>`;
+    svg += `<text class="tick-label" x="${margin.left - 9}" y="${position + 4}" text-anchor="end">${integer(value)}</text>`;
+  });
+  counts.forEach((count, index) => {
+    const barX = x(index);
+    const barY = y(count);
+    const barWidth = plotWidth / binCount;
+    svg += `<g><title>${index}–${index + 1} miles: ${integer(count)} sales</title>`;
+    svg += `<rect class="bar" x="${barX + 0.5}" y="${barY}" width="${Math.max(0, barWidth - 1)}" height="${height - margin.bottom - barY}"></rect></g>`;
+  });
+  svg += `<line class="axis" x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}"></line>`;
+  svg += `<line class="axis" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}"></line>`;
+  distanceTicks.forEach((tick) => {
+    const position = x(tick);
+    svg += `<text class="tick-label" x="${position}" y="${height - margin.bottom + 20}" text-anchor="middle">${integer(tick)}</text>`;
+  });
+  svg += `<text class="axis-label" x="${margin.left + plotWidth / 2}" y="${height - 10}" text-anchor="middle">Distance to campus (miles)</text>`;
+  svg += `<text class="axis-label" transform="translate(18 ${margin.top + plotHeight / 2}) rotate(-90)" text-anchor="middle">Sales</text></svg>`;
+  document.querySelector(`#${id}`).innerHTML = svg;
+}
+
 function fillSelect(select, values, formatter = (value) => value) {
   select.innerHTML = values.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(formatter(value))}</option>`).join("");
 }
@@ -350,7 +408,8 @@ function renderFixedAnswers(sales) {
   const q1 = [...q1Groups.entries()].map(([label, group]) => ({ label, value: median(group.map((sale) => sale.sale_price)), count: group.length }))
     .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
   const q1Highest = q1[0];
-  setAnswer("q1-answer", `${q1Highest.label} has the highest median sale price at ${currency(q1Highest.value)}. The chart and table show all ${integer(q1.length)} cities.`);
+  const q1Tied = q1.filter((entry) => entry.value === q1Highest.value);
+  setAnswer("q1-answer", `${joinLabels(q1Tied.map((entry) => entry.label))} ${q1Tied.length === 1 ? "has" : "have"} the highest median sale price at ${currency(q1Highest.value)}. The chart and table show all ${integer(q1.length)} cities.`);
   renderBarChart("q1-chart", q1, { format: currency, label: "Median sale price by city, with the highest median first" });
   renderTable("q1-table", [
     { label: "City" }, { label: "Sales", numeric: true }, { label: "Median sale price", numeric: true }
@@ -364,7 +423,9 @@ function renderFixedAnswers(sales) {
     return { label, mean: cityMean, median: cityMedian, gap: cityMedian === 0 ? null : (cityMean - cityMedian) / cityMedian };
   }).sort((a, b) => b.gap - a.gap || a.label.localeCompare(b.label));
   const q2Highest = q2[0];
-  setAnswer("q2-answer", `${q2Highest.label} has the largest mean-above-median gap: mean ${currency(q2Highest.mean)}, median ${currency(q2Highest.median)}, a ${percent(q2Highest.gap)} gap. The difference indicates a right-skewed price mix: a relatively small number of high-price sales pull the mean upward more than the median.`);
+  const q2Tied = q2.filter((entry) => entry.gap === q2Highest.gap);
+  const q2Summary = q2Tied.map((entry) => `${entry.label} (mean ${currency(entry.mean)}, median ${currency(entry.median)})`).join("; ");
+  setAnswer("q2-answer", `Largest mean-above-median gap: ${percent(q2Highest.gap)}. ${q2Summary}. The difference indicates a right-skewed price mix: a relatively small number of high-price sales pull the mean upward more than the median.`);
   renderScatterChart("q2-chart", q2);
   renderTable("q2-table", [
     { label: "City" }, { label: "Mean sale price", numeric: true }, { label: "Median sale price", numeric: true }, { label: "Gap", numeric: true }
@@ -372,10 +433,16 @@ function renderFixedAnswers(sales) {
 
   const q3AllGroups = groupBy(sales, cityLabel);
   const q3FilteredGroups = groupBy(validPriceSales, cityLabel);
-  const rankMeans = (groups) => [...groups.entries()]
-    .map(([label, group]) => ({ label, value: mean(group.map((sale) => sale.sale_price)) }))
-    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
-    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const rankMeans = (groups) => {
+    const ranked = [...groups.entries()]
+      .map(([label, group]) => ({ label, value: mean(group.map((sale) => sale.sale_price)) }))
+      .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+    let previousRank = 0;
+    return ranked.map((entry, index) => {
+      if (index === 0 || entry.value !== ranked[index - 1].value) previousRank = index + 1;
+      return { ...entry, rank: previousRank };
+    });
+  };
   const allRanks = rankMeans(q3AllGroups);
   const filteredRanks = rankMeans(q3FilteredGroups);
   const allRankMap = new Map(allRanks.map((entry) => [entry.label, entry]));
@@ -421,9 +488,10 @@ function renderFixedAnswers(sales) {
     return { label: campus, median2024, median2025, change, value: change, count2024: prices2024.length, count2025: prices2025.length };
   }).sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity) || a.label.localeCompare(b.label));
   const q4Highest = q4.filter((entry) => entry.change != null).reduce((best, entry) => !best || entry.change > best.change ? entry : best, null);
+  const q4Tied = q4Highest ? q4.filter((entry) => entry.change === q4Highest.change) : [];
   const q4Decreases = q4.filter((entry) => entry.change < 0).map((entry) => entry.label);
   const q4Summary = q4Highest
-    ? `Largest increase: ${q4Highest.label} at ${percent(q4Highest.change)} (${currency(q4Highest.median2024)} to ${currency(q4Highest.median2025)}). `
+    ? `Largest increase: ${joinLabels(q4Tied.map((entry) => entry.label))} at ${percent(q4Highest.change)}. `
     : "No campus area has medians for both years. ";
   setAnswer("q4-answer", `${q4Summary}${q4Decreases.length ? `Median prices decreased in ${q4Decreases.join(", ")}.` : "No campus area with both medians had a decrease."}`);
   renderSignedBarChart("q4-chart", q4);
@@ -435,7 +503,7 @@ function renderFixedAnswers(sales) {
     { value: percent(entry.change), numeric: true }, { value: integer(entry.count2024), numeric: true }, { value: integer(entry.count2025), numeric: true }
   ]));
 
-  const q5Sales = sales.filter((sale) => sale.list_date && sale.contract_date);
+  const q5Sales = validPriceSales.filter((sale) => sale.list_date && sale.contract_date);
   const q5Groups = groupBy(q5Sales, (sale) => sale.university);
   const q5 = campuses.map((campus) => {
     const group = q5Groups.get(campus) || [];
@@ -444,7 +512,9 @@ function renderFixedAnswers(sales) {
   }).sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity));
   const q5Slowest = q5[0];
   const q5Fastest = q5.reduce((fastest, entry) => entry.value != null && (!fastest || entry.value < fastest.value) ? entry : fastest, null);
-  setAnswer("q5-answer", `${q5Slowest.label} is slowest at ${decimal(q5Slowest.value)} days median; ${q5Fastest.label} is fastest at ${decimal(q5Fastest.value)} days median. The table gives the eligible sale count for each campus area.`);
+  const q5SlowestTied = q5.filter((entry) => entry.value === q5Slowest.value);
+  const q5FastestTied = q5.filter((entry) => entry.value === q5Fastest.value);
+  setAnswer("q5-answer", `${joinLabels(q5SlowestTied.map((entry) => entry.label))} ${q5SlowestTied.length === 1 ? "is" : "are"} slowest at ${decimal(q5Slowest.value)} days median; ${joinLabels(q5FastestTied.map((entry) => entry.label))} ${q5FastestTied.length === 1 ? "is" : "are"} fastest at ${decimal(q5Fastest.value)} days median. The table gives the eligible sale count for each campus area.`);
   renderBarChart("q5-chart", q5, { format: (value) => `${decimal(value)} days`, label: "Median days on market by campus area", maxValue: Math.max(...q5.map((entry) => entry.value ?? 0), 1) });
   renderTable("q5-table", [
     { label: "Campus area" }, { label: "Sales with both dates", numeric: true }, { label: "Median days on market", numeric: true }
@@ -454,23 +524,22 @@ function renderFixedAnswers(sales) {
   const q6Groups = groupBy(q6Sales, (sale) => sale.university);
   const q6 = campuses.map((campus) => {
     const group = q6Groups.get(campus) || [];
-    const taxTotal = group.reduce((sum, sale) => sum + sale.tax_annual_amount, 0);
-    const priceTotal = group.reduce((sum, sale) => sum + sale.sale_price, 0);
-    return { label: campus, taxTotal, priceTotal, count: group.length, value: priceTotal ? taxTotal / priceTotal : null };
+    const burdens = group.map((sale) => sale.tax_annual_amount / sale.sale_price);
+    return { label: campus, count: group.length, value: median(burdens) };
   }).sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity));
   const q6Available = q6.filter((entry) => entry.value != null);
   const q6Highest = q6Available[0];
   const q6Lowest = q6Available[q6Available.length - 1];
+  const q6HighestTied = q6Available.filter((entry) => entry.value === q6Highest?.value);
+  const q6LowestTied = q6Available.filter((entry) => entry.value === q6Lowest?.value);
   setAnswer("q6-answer", q6Highest && q6Lowest
-    ? `${q6Highest.label} has the highest burden at ${percent(q6Highest.value, 2)}; ${q6Lowest.label} has the lowest at ${percent(q6Lowest.value, 2)}. ${integer(q6Sales.length)} sales meet the stated tax and price rules.`
+    ? `${joinLabels(q6HighestTied.map((entry) => entry.label))} ${q6HighestTied.length === 1 ? "has" : "have"} the highest median burden at ${percent(q6Highest.value, 2)}; ${joinLabels(q6LowestTied.map((entry) => entry.label))} ${q6LowestTied.length === 1 ? "has" : "have"} the lowest at ${percent(q6Lowest.value, 2)}. ${integer(q6Sales.length)} sales meet the stated tax and price rules.`
     : "No campus areas have sales that meet the stated price and tax rules.");
-  renderBarChart("q6-chart", q6, { format: (value) => percent(value, 2), label: "Annual property tax as a share of total sale price by campus area", maxValue: Math.max(...q6.map((entry) => entry.value ?? 0), 0.01) });
+  renderBarChart("q6-chart", q6, { format: (value) => percent(value, 2), label: "Median per-sale annual property tax as a share of sale price by campus area", maxValue: Math.max(...q6.map((entry) => entry.value ?? 0), 0.01) });
   renderTable("q6-table", [
-    { label: "Campus area" }, { label: "Eligible sales", numeric: true }, { label: "Total annual tax", numeric: true },
-    { label: "Total sale price", numeric: true }, { label: "Tax burden", numeric: true }
+    { label: "Campus area" }, { label: "Eligible sales", numeric: true }, { label: "Median tax burden", numeric: true }
   ], q6.map((entry) => [
-    entry.label, { value: integer(entry.count), numeric: true }, { value: currency(entry.taxTotal), numeric: true },
-    { value: currency(entry.priceTotal), numeric: true }, { value: percent(entry.value, 2), numeric: true }
+    entry.label, { value: integer(entry.count), numeric: true }, { value: percent(entry.value, 2), numeric: true }
   ]));
 }
 
@@ -488,8 +557,9 @@ function renderQ7(sales, cityKeys) {
     return a.value - b.value || a.label.localeCompare(b.label);
   });
   const lowest = rows.find((entry) => entry.value != null);
+  const lowestTied = lowest ? rows.filter((entry) => entry.value === lowest.value) : [];
   setAnswer("q7-answer", lowest
-    ? `For exactly ${bedroomLabel}, ${lowest.label} has the lowest median at ${currency(lowest.value)} (${integer(lowest.count)} sales).`
+    ? `For exactly ${bedroomLabel}, ${joinLabels(lowestTied.map((entry) => entry.label))} ${lowestTied.length === 1 ? "has" : "have"} the lowest median at ${currency(lowest.value)}.`
     : `No sales with exactly ${bedroomLabel} meet the price rule.`);
   renderBarChart("q7-chart", rows.filter((entry) => entry.value != null), {
     format: currency, label: `Median sale price by city for homes with exactly ${bedroomLabel}`,
@@ -537,8 +607,9 @@ function renderQ8(sales, cityKeys) {
     return a.value - b.value || a.label.localeCompare(b.label);
   });
   const fastest = rows.find((entry) => entry.value != null);
+  const fastestTied = fastest ? rows.filter((entry) => entry.value === fastest.value) : [];
   setAnswer("q8-answer", fastest
-    ? `${fastest.label} is fastest in the effective ${currency(minimum)}–${currency(maximum)} range, with a ${decimal(fastest.value)}-day median from ${integer(fastest.count)} sales.`
+    ? `${joinLabels(fastestTied.map((entry) => entry.label))} ${fastestTied.length === 1 ? "is" : "are"} fastest in the effective ${currency(minimum)}–${currency(maximum)} range, with a ${decimal(fastest.value)}-day median.`
     : `No sales in the effective ${currency(minimum)}–${currency(maximum)} range have both listing and contract dates.`);
   renderBarChart("q8-chart", rows.filter((entry) => entry.value != null), {
     format: (value) => `${decimal(value)} days`, label: "Median days on market by city in the selected price range",
@@ -557,12 +628,12 @@ function renderQ9(sales) {
   const city = document.querySelector("#q9-city").value;
   const year = Number(document.querySelector("#q9-year").value);
   const monthly = Array.from({ length: 12 }, (_, index) => ({ month: MONTHS[index], value: 0 }));
-  sales.forEach((sale) => {
+  sales.filter((sale) => sale.sale_price >= MINIMUM_PRICE && sale.sale_price <= MAXIMUM_PRICE).forEach((sale) => {
     if (cityLabel(sale) === city && sale.sale_date?.year === year) monthly[sale.sale_date.month - 1].value += 1;
   });
   const highestCount = Math.max(...monthly.map((month) => month.value));
   const highestMonths = monthly.filter((month) => month.value === highestCount).map((month) => month.month);
-  setAnswer("q9-answer", `${integer(monthly.reduce((total, month) => total + month.value, 0))} sales for ${city} in ${year}. ${highestCount ? `${highestMonths.join(" and ")} had the most, with ${integer(highestCount)} sales.` : "There were no sales in any month."}`);
+  setAnswer("q9-answer", `${integer(monthly.reduce((total, month) => total + month.value, 0))} valid-price sales for ${city} in ${year}. ${highestCount ? `${joinLabels(highestMonths)} ${highestMonths.length === 1 ? "had" : "each had"} the most, with ${integer(highestCount)} sales.` : "There were no sales in any month."}`);
   renderLineChart("q9-chart", monthly.map((month) => ({ ...month })));
   renderTable("q9-table", [
     { label: "Month" }, { label: "Sales", numeric: true }
@@ -591,16 +662,11 @@ function renderQ10(sales) {
   setAnswer("q10-answer", distance == null
     ? `No sales in ${campus} meet the $${integer(MINIMUM_PRICE)}–${currency(maximum)} price scope and at least ${integer(minimumBeds)} bedrooms.`
     : `For ${campus}, the median campus distance is ${decimal(distance, 2)} miles across ${integer(included.length)} sales meeting the criteria.`);
-  renderBarChart("q10-chart", distance == null ? [] : [{
-    label: campus,
-    value: distance,
-    detail: `${integer(included.length)} eligible sales`
-  }], {
-    format: (value) => `${decimal(value, 2)} mi`,
-    label: "Median straight-line distance to campus for the selected criteria",
-    emptyMessage: "No matching sales are available to chart.",
-    maxValue: Math.max(...sales.map((sale) => sale.miles_to_campus ?? 0), 1)
-  });
+  renderHistogram(
+    "q10-chart",
+    included.map((sale) => sale.miles_to_campus),
+    Math.max(...sales.map((sale) => sale.miles_to_campus ?? 0), 0)
+  );
   renderTable("q10-table", [
     { label: "Campus area" }, { label: "Maximum eligible sale price", numeric: true },
     { label: "Minimum bedrooms", numeric: true }, { label: "Sales", numeric: true }, { label: "Median distance", numeric: true }
