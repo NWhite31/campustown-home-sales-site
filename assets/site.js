@@ -150,6 +150,54 @@ function showChartMessage(id, message) {
   document.querySelector(`#${id}`).innerHTML = `<p class="muted">${escapeHtml(message)}</p>`;
 }
 
+function renderChart(id, svg, label, legend = "") {
+  document.querySelector(`#${id}`).innerHTML =
+    `<figure class="chart-figure"><figcaption class="chart-title">${escapeHtml(label)}</figcaption>${svg}${legend ? `<p class="chart-legend"><span aria-hidden="true"></span>${escapeHtml(legend)}</p>` : ""}</figure>`;
+}
+
+function installChartTooltips() {
+  const tooltip = document.querySelector("#chart-tooltip");
+  const targetFor = (element) => element instanceof Element ? element.closest(".chart svg g[tabindex='0']") : null;
+  const position = (x, y) => {
+    tooltip.hidden = false;
+    tooltip.setAttribute("aria-hidden", "false");
+    const bounds = tooltip.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(12, Math.min(x + 12, window.innerWidth - bounds.width - 12))}px`;
+    tooltip.style.top = `${Math.max(12, Math.min(y + 12, window.innerHeight - bounds.height - 12))}px`;
+  };
+  const show = (target, x, y) => {
+    const title = target?.querySelector("title");
+    if (!title) return;
+    tooltip.textContent = title.textContent;
+    position(x, y);
+  };
+  const hide = () => {
+    tooltip.hidden = true;
+    tooltip.setAttribute("aria-hidden", "true");
+  };
+
+  document.addEventListener("pointerover", (event) => {
+    const target = targetFor(event.target);
+    if (target) show(target, event.clientX, event.clientY);
+  });
+  document.addEventListener("pointermove", (event) => {
+    if (!tooltip.hidden) position(event.clientX, event.clientY);
+  });
+  document.addEventListener("pointerout", (event) => {
+    if (targetFor(event.target) && targetFor(event.target) !== targetFor(event.relatedTarget)) hide();
+  });
+  document.addEventListener("focusin", (event) => {
+    const target = targetFor(event.target);
+    if (target) {
+      const bounds = target.getBoundingClientRect();
+      show(target, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2);
+    }
+  });
+  document.addEventListener("focusout", (event) => {
+    if (targetFor(event.target)) hide();
+  });
+}
+
 function renderBarChart(id, entries, options = {}) {
   const usable = entries.filter((entry) => entry.value != null && Number.isFinite(entry.value));
   if (!usable.length) {
@@ -161,13 +209,22 @@ function renderBarChart(id, entries, options = {}) {
   const left = options.left ?? 285;
   const right = 105;
   const rowHeight = options.rowHeight ?? 29;
-  const top = 14;
-  const height = top + usable.length * rowHeight + 20;
+  const top = 22;
+  const bottom = 48;
+  const height = top + usable.length * rowHeight + bottom;
   const plotWidth = width - left - right;
   const maxValue = options.maxValue ?? Math.max(...usable.map((entry) => entry.value), 1);
   const scaleMax = maxValue > 0 ? maxValue : 1;
   const chartLabel = options.label || "Horizontal bar chart";
   let svg = svgStart(width, height, chartLabel);
+
+  for (let tick = 0; tick <= 4; tick += 1) {
+    const value = (scaleMax * tick) / 4;
+    const position = left + (tick / 4) * plotWidth;
+    svg += `<line class="gridline" x1="${position}" y1="${top - 4}" x2="${position}" y2="${height - bottom}"></line>`;
+    const tickText = options.axisFormat ? options.axisFormat(value) : options.format ? options.format(value) : decimal(value);
+    svg += `<text class="tick-label" x="${position}" y="${height - bottom + 16}" text-anchor="middle">${escapeSvg(tickText)}</text>`;
+  }
 
   usable.forEach((entry, index) => {
     const y = top + index * rowHeight;
@@ -175,14 +232,16 @@ function renderBarChart(id, entries, options = {}) {
     const shownLabel = entry.label.length > 38 ? `${entry.label.slice(0, 35)}…` : entry.label;
     const valueText = options.format ? options.format(entry.value) : decimal(entry.value);
     const detail = entry.detail ? `; ${entry.detail}` : "";
-    svg += `<g><title>${escapeSvg(`${entry.label}: ${valueText}${detail}`)}</title>`;
+    svg += `<g tabindex="0" aria-label="${escapeSvg(`${entry.label}: ${valueText}${detail}`)}"><title>${escapeSvg(`${entry.label}: ${valueText}${detail}`)}</title>`;
     svg += `<text x="${left - 10}" y="${y + 17}" text-anchor="end">${escapeSvg(shownLabel)}</text>`;
-    svg += `<rect class="bar" x="${left}" y="${y + 3}" width="${barWidth}" height="18" rx="3"></rect>`;
+    svg += `<rect class="bar${entry.highlight ? " highlight" : ""}" x="${left}" y="${y + 3}" width="${barWidth}" height="18" rx="3"></rect>`;
     svg += `<text x="${Math.min(left + barWidth + 8, width - right + 8)}" y="${y + 17}">${escapeSvg(valueText)}</text></g>`;
   });
 
-  svg += `<line class="axis" x1="${left}" y1="${top - 2}" x2="${left}" y2="${height - 12}"></line></svg>`;
-  document.querySelector(`#${id}`).innerHTML = svg;
+  svg += `<line class="axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}"></line>`;
+  svg += `<text class="axis-label" x="${left + plotWidth / 2}" y="${height - 4}" text-anchor="middle">${escapeSvg(options.axisLabel || "Value")}</text></svg>`;
+  const legend = usable.some((entry) => entry.highlight) ? "Answer city or cities highlighted in coral" : "";
+  renderChart(id, svg, chartLabel, legend);
 }
 
 function renderSignedBarChart(id, entries) {
@@ -196,15 +255,23 @@ function renderSignedBarChart(id, entries) {
   const right = 120;
   const rowHeight = 30;
   const top = 22;
-  const height = top + usable.length * rowHeight + 24;
+  const bottom = 48;
+  const height = top + usable.length * rowHeight + bottom;
   const plotWidth = width - left - right;
   const low = Math.min(...usable.map((entry) => entry.value), 0);
   const high = Math.max(...usable.map((entry) => entry.value), 0);
   const span = high - low || 1;
   const x = (value) => left + ((value - low) / span) * plotWidth;
   const zeroX = x(0);
-  let svg = svgStart(width, height, "Percent change in median sale price by campus area, 2024 to 2025");
+  const chartLabel = "Percent change in median sale price by campus area, 2024 to 2025";
+  let svg = svgStart(width, height, chartLabel);
 
+  for (let tick = 0; tick <= 4; tick += 1) {
+    const value = low + (span * tick) / 4;
+    const position = x(value);
+    svg += `<line class="gridline" x1="${position}" y1="${top - 8}" x2="${position}" y2="${height - bottom}"></line>`;
+    svg += `<text class="tick-label" x="${position}" y="${height - bottom + 16}" text-anchor="middle">${escapeSvg(percent(value))}</text>`;
+  }
   usable.forEach((entry, index) => {
     const y = top + index * rowHeight;
     const endX = x(entry.value);
@@ -212,7 +279,7 @@ function renderSignedBarChart(id, entries) {
     const barWidth = Math.max(Math.abs(endX - zeroX), 1);
     const shownLabel = entry.label.length > 35 ? `${entry.label.slice(0, 32)}…` : entry.label;
     const valueText = percent(entry.value);
-    svg += `<g><title>${escapeSvg(`${entry.label}: ${valueText}; 2024 median ${currency(entry.median2024)}; 2025 median ${currency(entry.median2025)}`)}</title>`;
+    svg += `<g tabindex="0" aria-label="${escapeSvg(`${entry.label}: ${valueText}; 2024 median ${currency(entry.median2024)}; 2025 median ${currency(entry.median2025)}`)}"><title>${escapeSvg(`${entry.label}: ${valueText}; 2024 median ${currency(entry.median2024)}; 2025 median ${currency(entry.median2025)}`)}</title>`;
     svg += `<text x="${left - 10}" y="${y + 17}" text-anchor="end">${escapeSvg(shownLabel)}</text>`;
     svg += `<rect class="bar${entry.value < 0 ? " negative" : ""}" x="${barX}" y="${y + 3}" width="${barWidth}" height="18" rx="3"></rect>`;
     const labelX = entry.value < 0 ? Math.max(left + 4, barX - 8) : Math.min(width - 86, endX + 8);
@@ -220,9 +287,10 @@ function renderSignedBarChart(id, entries) {
     svg += `<text x="${labelX}" y="${y + 17}" text-anchor="${anchor}">${escapeSvg(valueText)}</text></g>`;
   });
 
-  svg += `<line class="axis" x1="${zeroX}" y1="${top - 8}" x2="${zeroX}" y2="${height - 16}"></line>`;
-  svg += `<text class="tick-label" x="${zeroX}" y="${height - 2}" text-anchor="middle">0%</text></svg>`;
-  document.querySelector(`#${id}`).innerHTML = svg;
+  svg += `<line class="axis" x1="${zeroX}" y1="${top - 8}" x2="${zeroX}" y2="${height - bottom}"></line>`;
+  svg += `<line class="axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}"></line>`;
+  svg += `<text class="axis-label" x="${left + plotWidth / 2}" y="${height - 4}" text-anchor="middle">Change in median sale price</text></svg>`;
+  renderChart(id, svg, chartLabel);
 }
 
 function renderScatterChart(id, entries) {
@@ -267,15 +335,56 @@ function renderScatterChart(id, entries) {
     const cx = x(entry.median);
     const cy = y(entry.mean);
     const short = entry.label.length > 23 ? `${entry.label.slice(0, 21)}…` : entry.label;
-    svg += `<g><title>${escapeSvg(`${entry.label}: mean ${currency(entry.mean)}; median ${currency(entry.median)}; gap ${percent(entry.gap)}`)}</title>`;
-    svg += `<circle class="point" cx="${cx}" cy="${cy}" r="5"></circle>`;
-    svg += `<text x="${cx + 7}" y="${cy - 7}">${escapeSvg(short)}</text></g>`;
+    svg += `<g tabindex="0" aria-label="${escapeSvg(`${entry.label}: mean ${currency(entry.mean)}; median ${currency(entry.median)}; gap ${percent(entry.gap)}`)}"><title>${escapeSvg(`${entry.label}: mean ${currency(entry.mean)}; median ${currency(entry.median)}; gap ${percent(entry.gap)}`)}</title>`;
+    svg += `<circle class="point${entry.highlight ? " highlight" : ""}" cx="${cx}" cy="${cy}" r="${entry.highlight ? 6 : 5}"></circle>`;
+    if (entry.showLabel) svg += `<text class="answer-label" x="${cx + 9}" y="${cy - 9}">${escapeSvg(short)}</text>`;
+    svg += `</g>`;
   });
   svg += `<line class="axis" x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}"></line>`;
   svg += `<line class="axis" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}"></line>`;
   svg += `<text class="axis-label" x="${margin.left + plotWidth / 2}" y="${height - 10}" text-anchor="middle">Median sale price</text>`;
   svg += `<text class="axis-label" transform="translate(18 ${margin.top + plotHeight / 2}) rotate(-90)" text-anchor="middle">Mean sale price</text></svg>`;
-  document.querySelector(`#${id}`).innerHTML = svg;
+  const legend = entries.some((entry) => entry.highlight) ? "Answer city or cities highlighted in coral; other city names are available on hover or keyboard focus" : "";
+  renderChart(id, svg, "Mean versus median sale price by city", legend);
+}
+
+function renderInsights(sales) {
+  const allPrices = sales.map((sale) => sale.sale_price);
+  const ruleSales = sales.filter((sale) => sale.sale_price >= MINIMUM_PRICE && sale.sale_price <= MAXIMUM_PRICE);
+  const rulePrices = ruleSales.map((sale) => sale.sale_price);
+  const belowCount = sales.filter((sale) => sale.sale_price < MINIMUM_PRICE).length;
+  const aboveCount = sales.filter((sale) => sale.sale_price > MAXIMUM_PRICE).length;
+  const allMean = mean(allPrices);
+  const ruleMean = mean(rulePrices);
+  const meanChange = allMean - ruleMean;
+  const percentChange = allMean ? meanChange / allMean : 0;
+
+  document.querySelector("#insight-min-price").textContent = currency(Math.min(...allPrices));
+  document.querySelector("#insight-max-price").textContent = currency(Math.max(...allPrices));
+  document.querySelector("#insight-excluded-count").textContent = integer(belowCount + aboveCount);
+  document.querySelector("#insight-below-count").textContent = integer(belowCount);
+  document.querySelector("#insight-above-count").textContent = integer(aboveCount);
+  document.querySelector("#insight-all-mean").textContent = currency(allMean);
+  document.querySelector("#insight-all-median").textContent = currency(median(allPrices));
+  document.querySelector("#insight-rule-mean").textContent = currency(ruleMean);
+  document.querySelector("#insight-rule-median").textContent = currency(median(rulePrices));
+  document.querySelector("#insight-mean-change").textContent = `${currency(meanChange)} (${percent(percentChange)})`;
+  document.querySelector("#insight-agent-below").textContent = integer(belowCount);
+  document.querySelector("#insight-agent-above").textContent = integer(aboveCount);
+  document.querySelector("#insight-agent-all-mean").textContent = currency(allMean);
+  document.querySelector("#insight-agent-rule-mean").textContent = currency(ruleMean);
+  document.querySelector("#insight-agent-median").textContent = currency(median(allPrices));
+
+  renderTable("insight-price-table", [
+    { label: "Price scope" },
+    { label: "Sales included", numeric: true },
+    { label: "Sales outside rule", numeric: true },
+    { label: "Mean sale price", numeric: true },
+    { label: "Median sale price", numeric: true }
+  ], [
+    ["All rows", { value: integer(allPrices.length), numeric: true }, { value: integer(belowCount + aboveCount), numeric: true }, { value: currency(allMean), numeric: true }, { value: currency(median(allPrices)), numeric: true }],
+    ["$10,000–$5,000,000", { value: integer(rulePrices.length), numeric: true }, { value: "0", numeric: true }, { value: currency(ruleMean), numeric: true }, { value: currency(median(rulePrices)), numeric: true }]
+  ]);
 }
 
 function renderSlopeChart(id, entries) {
@@ -291,7 +400,8 @@ function renderSlopeChart(id, entries) {
   const x1 = 330;
   const x2 = 650;
   const rankY = (rank) => top + (rank - 1) * rowHeight + 8;
-  let svg = svgStart(width, height, "Slope chart comparing city mean sale price ranks with all rows and with the $10,000 to $5,000,000 price rule");
+  const chartLabel = "City mean sale-price ranks with all rows and with the $10,000 to $5,000,000 price rule";
+  let svg = svgStart(width, height, chartLabel);
   svg += `<text x="${x1}" y="20" text-anchor="middle" font-weight="700">All rows</text>`;
   svg += `<text x="${x2}" y="20" text-anchor="middle" font-weight="700">$10k–$5m</text>`;
   usable.forEach((entry) => {
@@ -299,14 +409,15 @@ function renderSlopeChart(id, entries) {
     const y2 = rankY(entry.filteredRank);
     const label = entry.label.length > 34 ? `${entry.label.slice(0, 31)}…` : entry.label;
     const detail = `${entry.label}: all rows rank ${entry.allRank} (mean ${currency(entry.allMean)}); $10,000–$5,000,000 rank ${entry.filteredRank} (mean ${currency(entry.filteredMean)}); rank change ${entry.shift > 0 ? "+" : ""}${entry.shift}`;
-    svg += `<g><title>${escapeSvg(detail)}</title>`;
+    svg += `<g tabindex="0" aria-label="${escapeSvg(detail)}"><title>${escapeSvg(detail)}</title>`;
     svg += `<text x="275" y="${y1 + 4}" text-anchor="end">${escapeSvg(label)}</text>`;
     svg += `<line class="slope" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"></line>`;
     svg += `<circle class="point" cx="${x1}" cy="${y1}" r="4"></circle><circle class="point" cx="${x2}" cy="${y2}" r="4"></circle>`;
     svg += `<text x="${x1 - 11}" y="${y1 + 4}" text-anchor="end">${entry.allRank}</text>`;
     svg += `<text x="${x2 + 11}" y="${y2 + 4}">${entry.filteredRank}</text></g>`;
   });
-  document.querySelector(`#${id}`).innerHTML = `${svg}</svg>`;
+  svg += `<text class="axis-label" x="${(x1 + x2) / 2}" y="${height - 3}" text-anchor="middle">Rank by mean sale price</text></svg>`;
+  renderChart(id, svg, chartLabel);
 }
 
 function renderLineChart(id, entries) {
@@ -318,7 +429,8 @@ function renderLineChart(id, entries) {
   const maxValue = Math.max(...entries.map((entry) => entry.value), 1);
   const x = (index) => margin.left + (index / 11) * plotWidth;
   const y = (value) => margin.top + (1 - value / maxValue) * plotHeight;
-  let svg = svgStart(width, height, "Line chart of home sales by month");
+  const chartLabel = "Home sales by month";
+  let svg = svgStart(width, height, chartLabel);
 
   for (let tick = 0; tick <= 4; tick += 1) {
     const value = (maxValue * tick) / 4;
@@ -329,13 +441,14 @@ function renderLineChart(id, entries) {
   const path = entries.map((entry, index) => `${index ? "L" : "M"} ${x(index)} ${y(entry.value)}`).join(" ");
   svg += `<path class="line" d="${path}"></path>`;
   entries.forEach((entry, index) => {
-    svg += `<g><title>${entry.month}: ${integer(entry.value)} sales</title>`;
+    svg += `<g tabindex="0" aria-label="${entry.month}: ${integer(entry.value)} sales"><title>${entry.month}: ${integer(entry.value)} sales</title>`;
     svg += `<circle class="point" cx="${x(index)}" cy="${y(entry.value)}" r="5"></circle>`;
     svg += `<text x="${x(index)}" y="${y(entry.value) - 10}" text-anchor="middle">${integer(entry.value)}</text>`;
     svg += `<text class="tick-label" x="${x(index)}" y="${height - margin.bottom + 22}" text-anchor="middle">${entry.month}</text></g>`;
   });
   svg += `<line class="axis" x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}"></line></svg>`;
-  document.querySelector(`#${id}`).innerHTML = svg;
+  svg = svg.replace("</svg>", `<text class="axis-label" x="${margin.left + plotWidth / 2}" y="${height - 6}" text-anchor="middle">Sale month</text><text class="axis-label" transform="translate(17 ${margin.top + plotHeight / 2}) rotate(-90)" text-anchor="middle">Sales</text></svg>`);
+  renderChart(id, svg, chartLabel);
 }
 
 function renderHistogram(id, values, maximumDistance) {
@@ -364,7 +477,8 @@ function renderHistogram(id, values, maximumDistance) {
     { length: Math.floor((binCount - 1) / tickStep) },
     (_, index) => (index + 1) * tickStep
   ), binCount])];
-  let svg = svgStart(width, height, "Histogram of eligible home distances from campus in one-mile bins");
+  const chartLabel = "Eligible home distances from campus in one-mile bins";
+  let svg = svgStart(width, height, chartLabel);
 
   const countTicks = [...new Set(Array.from({ length: 5 }, (_, tick) => Math.round((maxCount * tick) / 4)))];
   countTicks.forEach((value) => {
@@ -376,7 +490,7 @@ function renderHistogram(id, values, maximumDistance) {
     const barX = x(index);
     const barY = y(count);
     const barWidth = plotWidth / binCount;
-    svg += `<g><title>${index}–${index + 1} miles: ${integer(count)} sales</title>`;
+    svg += `<g tabindex="0" aria-label="${index}–${index + 1} miles: ${integer(count)} sales"><title>${index}–${index + 1} miles: ${integer(count)} sales</title>`;
     svg += `<rect class="bar" x="${barX + 0.5}" y="${barY}" width="${Math.max(0, barWidth - 1)}" height="${height - margin.bottom - barY}"></rect></g>`;
   });
   svg += `<line class="axis" x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}"></line>`;
@@ -387,7 +501,7 @@ function renderHistogram(id, values, maximumDistance) {
   });
   svg += `<text class="axis-label" x="${margin.left + plotWidth / 2}" y="${height - 10}" text-anchor="middle">Distance to campus (miles)</text>`;
   svg += `<text class="axis-label" transform="translate(18 ${margin.top + plotHeight / 2}) rotate(-90)" text-anchor="middle">Sales</text></svg>`;
-  document.querySelector(`#${id}`).innerHTML = svg;
+  renderChart(id, svg, chartLabel);
 }
 
 function fillSelect(select, values, formatter = (value) => value) {
@@ -410,7 +524,10 @@ function renderFixedAnswers(sales) {
   const q1Highest = q1[0];
   const q1Tied = q1.filter((entry) => entry.value === q1Highest.value);
   setAnswer("q1-answer", `${joinLabels(q1Tied.map((entry) => entry.label))} ${q1Tied.length === 1 ? "has" : "have"} the highest median sale price at ${currency(q1Highest.value)}. The chart and table show all ${integer(q1.length)} cities.`);
-  renderBarChart("q1-chart", q1, { format: currency, label: "Median sale price by city, with the highest median first" });
+  renderBarChart("q1-chart", q1.map((entry) => ({ ...entry, highlight: q1Tied.some((winner) => winner.label === entry.label) })), {
+    format: currency, axisFormat: currency, axisLabel: "Median sale price (USD)",
+    label: "Median sale price by city, with the highest median first"
+  });
   renderTable("q1-table", [
     { label: "City" }, { label: "Sales", numeric: true }, { label: "Median sale price", numeric: true }
   ], q1.map((entry) => [entry.label, { value: integer(entry.count), numeric: true }, { value: currency(entry.value), numeric: true }]));
@@ -426,7 +543,11 @@ function renderFixedAnswers(sales) {
   const q2Tied = q2.filter((entry) => entry.gap === q2Highest.gap);
   const q2Summary = q2Tied.map((entry) => `${entry.label} (mean ${currency(entry.mean)}, median ${currency(entry.median)})`).join("; ");
   setAnswer("q2-answer", `Largest mean-above-median gap: ${percent(q2Highest.gap)}. ${q2Summary}. The difference indicates a right-skewed price mix: a relatively small number of high-price sales pull the mean upward more than the median.`);
-  renderScatterChart("q2-chart", q2);
+  renderScatterChart("q2-chart", q2.map((entry) => ({
+    ...entry,
+    highlight: q2Tied.some((winner) => winner.label === entry.label),
+    showLabel: entry.label === q2Highest.label
+  })));
   renderTable("q2-table", [
     { label: "City" }, { label: "Mean sale price", numeric: true }, { label: "Median sale price", numeric: true }, { label: "Gap", numeric: true }
   ], q2.map((entry) => [entry.label, { value: currency(entry.mean), numeric: true }, { value: currency(entry.median), numeric: true }, { value: percent(entry.gap), numeric: true }]));
@@ -515,7 +636,11 @@ function renderFixedAnswers(sales) {
   const q5SlowestTied = q5.filter((entry) => entry.value === q5Slowest.value);
   const q5FastestTied = q5.filter((entry) => entry.value === q5Fastest.value);
   setAnswer("q5-answer", `${joinLabels(q5SlowestTied.map((entry) => entry.label))} ${q5SlowestTied.length === 1 ? "is" : "are"} slowest at ${decimal(q5Slowest.value)} days median; ${joinLabels(q5FastestTied.map((entry) => entry.label))} ${q5FastestTied.length === 1 ? "is" : "are"} fastest at ${decimal(q5Fastest.value)} days median. The table gives the eligible sale count for each campus area.`);
-  renderBarChart("q5-chart", q5, { format: (value) => `${decimal(value)} days`, label: "Median days on market by campus area", maxValue: Math.max(...q5.map((entry) => entry.value ?? 0), 1) });
+  renderBarChart("q5-chart", q5, {
+    format: (value) => `${decimal(value)} days`, axisFormat: (value) => `${decimal(value)} days`,
+    axisLabel: "Median days from listing to contract", label: "Median days on market by campus area",
+    maxValue: Math.max(...q5.map((entry) => entry.value ?? 0), 1)
+  });
   renderTable("q5-table", [
     { label: "Campus area" }, { label: "Sales with both dates", numeric: true }, { label: "Median days on market", numeric: true }
   ], q5.map((entry) => [entry.label, { value: integer(entry.count), numeric: true }, { value: entry.value == null ? "—" : `${decimal(entry.value)} days`, numeric: true }]));
@@ -535,7 +660,11 @@ function renderFixedAnswers(sales) {
   setAnswer("q6-answer", q6Highest && q6Lowest
     ? `${joinLabels(q6HighestTied.map((entry) => entry.label))} ${q6HighestTied.length === 1 ? "has" : "have"} the highest median burden at ${percent(q6Highest.value, 2)}; ${joinLabels(q6LowestTied.map((entry) => entry.label))} ${q6LowestTied.length === 1 ? "has" : "have"} the lowest at ${percent(q6Lowest.value, 2)}. ${integer(q6Sales.length)} sales meet the stated tax and price rules.`
     : "No campus areas have sales that meet the stated price and tax rules.");
-  renderBarChart("q6-chart", q6, { format: (value) => percent(value, 2), label: "Median per-sale annual property tax as a share of sale price by campus area", maxValue: Math.max(...q6.map((entry) => entry.value ?? 0), 0.01) });
+  renderBarChart("q6-chart", q6, {
+    format: (value) => percent(value, 2), axisFormat: (value) => percent(value, 2),
+    axisLabel: "Median annual tax as a share of sale price", label: "Median per-sale annual property tax as a share of sale price by campus area",
+    maxValue: Math.max(...q6.map((entry) => entry.value ?? 0), 0.01)
+  });
   renderTable("q6-table", [
     { label: "Campus area" }, { label: "Eligible sales", numeric: true }, { label: "Median tax burden", numeric: true }
   ], q6.map((entry) => [
@@ -561,8 +690,11 @@ function renderQ7(sales, cityKeys) {
   setAnswer("q7-answer", lowest
     ? `For exactly ${bedroomLabel}, ${joinLabels(lowestTied.map((entry) => entry.label))} ${lowestTied.length === 1 ? "has" : "have"} the lowest median at ${currency(lowest.value)}.`
     : `No sales with exactly ${bedroomLabel} meet the price rule.`);
-  renderBarChart("q7-chart", rows.filter((entry) => entry.value != null), {
+  renderBarChart("q7-chart", rows.filter((entry) => entry.value != null).map((entry) => ({
+    ...entry, highlight: lowestTied.some((winner) => winner.label === entry.label)
+  })), {
     format: currency, label: `Median sale price by city for homes with exactly ${bedroomLabel}`,
+    axisFormat: currency, axisLabel: "Median sale price (USD)",
     emptyMessage: "No cities have sales matching this bedroom count and price rule.",
     maxValue: Math.max(...rows.map((entry) => entry.value ?? 0), 1)
   });
@@ -611,8 +743,11 @@ function renderQ8(sales, cityKeys) {
   setAnswer("q8-answer", fastest
     ? `${joinLabels(fastestTied.map((entry) => entry.label))} ${fastestTied.length === 1 ? "is" : "are"} fastest in the effective ${currency(minimum)}–${currency(maximum)} range, with a ${decimal(fastest.value)}-day median.`
     : `No sales in the effective ${currency(minimum)}–${currency(maximum)} range have both listing and contract dates.`);
-  renderBarChart("q8-chart", rows.filter((entry) => entry.value != null), {
+  renderBarChart("q8-chart", rows.filter((entry) => entry.value != null).map((entry) => ({
+    ...entry, highlight: fastestTied.some((winner) => winner.label === entry.label)
+  })), {
     format: (value) => `${decimal(value)} days`, label: "Median days on market by city in the selected price range",
+    axisFormat: (value) => `${decimal(value)} days`, axisLabel: "Median days from listing to contract",
     emptyMessage: "No cities have eligible sales for this price range.",
     maxValue: Math.max(...rows.map((entry) => entry.value ?? 0), 1)
   });
@@ -688,7 +823,6 @@ function initExplorer(sales) {
   const campuses = [...new Set(sales.map((sale) => sale.university))].sort((a, b) => a.localeCompare(b));
   const years = [...new Set(sales.map((sale) => sale.sale_date?.year).filter((year) => year != null))].sort((a, b) => a - b);
   const bedrooms = [...new Set(sales.map((sale) => sale.beds).filter((value) => value != null))].sort((a, b) => a - b);
-  const cityAreas = groupBy(sales, cityLabel);
   const validPrices = sales.filter((sale) => sale.sale_price >= MINIMUM_PRICE && sale.sale_price <= MAXIMUM_PRICE);
   const livingAreas = sales.map((sale) => sale.living_area_sqft).filter((value) => value != null);
   const areaMinimum = Math.min(...livingAreas);
@@ -712,6 +846,7 @@ function initExplorer(sales) {
   let page = 1;
   let sortKey = "sale_price";
   let sortDirection = "descending";
+  let lastMapState = "";
 
   const addSelectOptions = (id, values, formatter = (value) => value) => {
     const select = document.querySelector(`#${id}`);
@@ -820,51 +955,117 @@ function initExplorer(sales) {
   const syncUrl = () => window.history.replaceState(null, "", currentUrl());
 
   const renderMap = () => {
-    const cityLocations = [...cityAreas.entries()].map(([label, group]) => ({
-      label,
-      latitude: median(group.map((sale) => sale.latitude).filter((value) => value != null)),
-      longitude: median(group.map((sale) => sale.longitude).filter((value) => value != null))
-    })).filter((city) => city.latitude != null && city.longitude != null);
-    if (!cityLocations.length) {
-      document.querySelector("#explore-map").innerHTML = `<p class="muted">No city coordinates are available.</p>`;
+    const locations = sales.filter((sale) => sale.latitude != null && sale.longitude != null);
+    if (!locations.length) {
+      document.querySelector("#explore-map").innerHTML = `<p class="muted">No sale coordinates are available.</p>`;
       return;
     }
+    const selectedCity = selectValue(fields.city);
+    const theme = document.documentElement.dataset.theme || "light";
+    const mapState = `${selectedCity}|${theme}`;
+    if (mapState === lastMapState) return;
+    lastMapState = mapState;
+
     const width = 760;
-    const height = 360;
-    const margin = { top: 24, right: 28, bottom: 42, left: 52 };
-    const longitudes = cityLocations.map((city) => city.longitude);
-    const latitudes = cityLocations.map((city) => city.latitude);
-    const minLongitude = Math.min(...longitudes) - 1;
-    const maxLongitude = Math.max(...longitudes) + 1;
-    const minLatitude = Math.min(...latitudes) - 0.8;
-    const maxLatitude = Math.max(...latitudes) + 0.8;
-    const x = (longitude) => margin.left + ((longitude - minLongitude) / (maxLongitude - minLongitude)) * (width - margin.left - margin.right);
-    const y = (latitude) => height - margin.bottom - ((latitude - minLatitude) / (maxLatitude - minLatitude)) * (height - margin.top - margin.bottom);
-    const grid = [0.25, 0.5, 0.75].map((fraction) => {
-      const gx = margin.left + fraction * (width - margin.left - margin.right);
-      const gy = margin.top + fraction * (height - margin.top - margin.bottom);
-      return `<line class="map-grid" x1="${gx}" y1="${margin.top}" x2="${gx}" y2="${height - margin.bottom}"/><line class="map-grid" x1="${margin.left}" y1="${gy}" x2="${width - margin.right}" y2="${gy}"/>`;
-    }).join("");
-    const points = cityLocations.map((city) => {
-      const isSelected = selectValue(fields.city) === city.label;
-      return `<g><circle class="map-point${isSelected ? " selected" : ""}" cx="${x(city.longitude)}" cy="${y(city.latitude)}" r="7" tabindex="0" role="button" aria-label="Filter by ${escapeSvg(city.label)}" data-city="${escapeHtml(city.label)}"><title>${escapeSvg(city.label)}: ${decimal(city.latitude, 3)}° N, ${decimal(Math.abs(city.longitude), 3)}° W</title></circle><text class="map-label" x="${x(city.longitude) + 8}" y="${y(city.latitude) - 8}">${escapeSvg(city.label.split(",")[0])}</text></g>`;
-    }).join("");
-    document.querySelector("#explore-map").innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="group" aria-label="Interactive city locations using median sale coordinates"><title>City locations by median latitude and longitude</title>${grid}<line class="map-axis" x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}"/><line class="map-axis" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}"/><text class="map-axis" x="${width / 2}" y="${height - 8}" text-anchor="middle">Longitude</text><text class="map-axis" x="14" y="${height / 2}" text-anchor="middle" transform="rotate(-90 14 ${height / 2})">Latitude</text>${points}</svg>`;
-    document.querySelectorAll(".map-point").forEach((point) => {
-      const chooseCity = () => {
-        document.querySelector(`#${fields.city}`).value = point.dataset.city;
-        page = 1;
-        syncUrl();
-        render();
-      };
-      point.addEventListener("click", chooseCity);
-      point.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          chooseCity();
-        }
+    const height = 420;
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    canvas.setAttribute("role", "img");
+    const selected = locations.filter((sale) => cityLabel(sale) === selectedCity);
+    const zoomedCity = selected.length ? selectedCity : "";
+    const viewPoints = zoomedCity ? selected : locations;
+    canvas.setAttribute("aria-label", `${integer(viewPoints.length)} individual sale locations plotted by longitude and latitude${zoomedCity ? `; zoomed to ${zoomedCity}` : ""}.`);
+    canvas.title = zoomedCity
+      ? `${integer(selected.length)} recorded sale locations in ${selectedCity}.`
+      : `${integer(locations.length)} recorded sale locations across all cities.`;
+    const context = canvas.getContext("2d");
+    context.scale(scale, scale);
+    const styles = getComputedStyle(document.documentElement);
+    const colors = {
+      background: styles.getPropertyValue("--background").trim(),
+      ink: styles.getPropertyValue("--ink").trim(),
+      muted: styles.getPropertyValue("--muted").trim(),
+      line: styles.getPropertyValue("--line").trim(),
+      accent: styles.getPropertyValue("--accent").trim(),
+      highlight: styles.getPropertyValue("--negative").trim()
+    };
+    const margin = { top: 22, right: 20, bottom: 54, left: 62 };
+    const plotWidth = width - margin.left - margin.right;
+    const plotHeight = height - margin.top - margin.bottom;
+    const averageLatitude = mean(viewPoints.map((sale) => sale.latitude));
+    const longitudeScale = Math.cos(averageLatitude * Math.PI / 180);
+    const projectedLongitudes = viewPoints.map((sale) => sale.longitude * longitudeScale);
+    const latitudes = viewPoints.map((sale) => sale.latitude);
+    const rawMinX = Math.min(...projectedLongitudes);
+    const rawMaxX = Math.max(...projectedLongitudes);
+    const rawMinY = Math.min(...latitudes);
+    const rawMaxY = Math.max(...latitudes);
+    const xPadding = (rawMaxX - rawMinX || 0.08) * 0.1;
+    const yPadding = (rawMaxY - rawMinY || 0.08) * 0.1;
+    const minX = rawMinX - xPadding;
+    const maxX = rawMaxX + xPadding;
+    const minY = rawMinY - yPadding;
+    const maxY = rawMaxY + yPadding;
+    const x = (longitude) => margin.left + ((longitude * longitudeScale - minX) / (maxX - minX)) * plotWidth;
+    const y = (latitude) => margin.top + (1 - (latitude - minY) / (maxY - minY)) * plotHeight;
+
+    context.fillStyle = colors.background;
+    context.fillRect(0, 0, width, height);
+    context.font = '12px "DejaVu Sans", sans-serif';
+    context.textBaseline = "middle";
+    for (let tick = 0; tick <= 4; tick += 1) {
+      const positionX = margin.left + (tick / 4) * plotWidth;
+      const positionY = margin.top + (tick / 4) * plotHeight;
+      const longitude = (minX + ((maxX - minX) * tick) / 4) / longitudeScale;
+      const latitude = maxY - ((maxY - minY) * tick) / 4;
+      context.strokeStyle = colors.line;
+      context.setLineDash([3, 4]);
+      context.beginPath();
+      context.moveTo(positionX, margin.top);
+      context.lineTo(positionX, height - margin.bottom);
+      context.moveTo(margin.left, positionY);
+      context.lineTo(width - margin.right, positionY);
+      context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = colors.muted;
+      context.textAlign = "center";
+      context.fillText(`${decimal(longitude, 1)}°`, positionX, height - margin.bottom + 14);
+      context.textAlign = "right";
+      context.fillText(`${decimal(latitude, 1)}°`, margin.left - 8, positionY);
+    }
+
+    const drawPoints = (points, color, alpha, radius) => {
+      context.fillStyle = color;
+      context.globalAlpha = alpha;
+      context.beginPath();
+      points.forEach((sale) => {
+        context.moveTo(x(sale.longitude) + radius, y(sale.latitude));
+        context.arc(x(sale.longitude), y(sale.latitude), radius, 0, Math.PI * 2);
       });
-    });
+      context.fill();
+      context.globalAlpha = 1;
+    };
+    drawPoints(viewPoints, zoomedCity ? colors.highlight : colors.accent, zoomedCity ? 0.78 : 0.38, zoomedCity ? 2.3 : 2.1);
+
+    context.strokeStyle = colors.muted;
+    context.beginPath();
+    context.moveTo(margin.left, margin.top);
+    context.lineTo(margin.left, height - margin.bottom);
+    context.lineTo(width - margin.right, height - margin.bottom);
+    context.stroke();
+    context.fillStyle = colors.muted;
+    context.textAlign = "center";
+    context.fillText("Longitude (degrees)", margin.left + plotWidth / 2, height - 8);
+    context.save();
+    context.translate(15, margin.top + plotHeight / 2);
+    context.rotate(-Math.PI / 2);
+    context.fillText("Latitude (degrees)", 0, 0);
+    context.restore();
+
+    const map = document.querySelector("#explore-map");
+    map.replaceChildren(canvas);
   };
 
   const comparisonRows = () => {
@@ -905,7 +1106,12 @@ function initExplorer(sales) {
     const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
     page = Math.min(page, pageCount);
     const pageRows = sorted.slice((page - 1) * pageSize, page * pageSize);
-    const header = columns.map(([key, label, numeric]) => `<th scope="col"${numeric ? ' class="numeric"' : ""} aria-sort="${sortKey === key ? sortDirection : "none"}"><button type="button" data-sort="${key}">${label}</button></th>`).join("");
+    const header = columns.map(([key, label, numeric]) => {
+      const active = sortKey === key;
+      const sortClass = `sort-icon${active ? ` active ${sortDirection}` : ""}`;
+      const iconPath = active ? "M8 3v10m-4-4 4 4 4-4" : "M8 2v12m-3-8 3-3 3 3m-6 5 3 3 3-3";
+      return `<th scope="col"${numeric ? ' class="numeric"' : ""} aria-sort="${active ? sortDirection : "none"}"><button type="button" data-sort="${key}">${escapeHtml(label)}<svg class="${sortClass}" viewBox="0 0 16 16" aria-hidden="true"><path d="${iconPath}"></path></svg></button></th>`;
+    }).join("");
     const body = pageRows.length ? pageRows.map((sale) => {
       const values = [
         sale.address_street || "—",
@@ -928,7 +1134,9 @@ function initExplorer(sales) {
         renderTable(results);
       });
     });
-    document.querySelector("#results-count").textContent = `${integer(results.length)} matching sales; showing ${pageRows.length ? integer((page - 1) * pageSize + 1) : "0"}–${integer((page - 1) * pageSize + pageRows.length)}.`;
+    document.querySelector("#results-count").textContent = results.length
+      ? `${integer(results.length)} matching sales; showing ${integer((page - 1) * pageSize + 1)}–${integer((page - 1) * pageSize + pageRows.length)}.`
+      : "No sales match these filters. Try widening the price or living-area range, or clearing a filter.";
     document.querySelector("#results-page").textContent = `Page ${integer(page)} of ${integer(pageCount)}`;
     document.querySelector("#results-previous").disabled = page <= 1;
     document.querySelector("#results-next").disabled = page >= pageCount;
@@ -980,6 +1188,7 @@ function initExplorer(sales) {
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
     themeToggle.textContent = isDark ? "Use light mode" : "Use dark mode";
     themeToggle.setAttribute("aria-pressed", String(isDark));
+    renderMap();
   });
   document.querySelector("#share-filters").addEventListener("click", async () => {
     const status = document.querySelector("#share-status");
@@ -1033,6 +1242,7 @@ async function loadData() {
     fillSelect(document.querySelector("#q10-campus"), campuses);
 
     renderFixedAnswers(sales);
+    renderInsights(sales);
     initExplorer(sales);
     const controls = ["#q7-beds", "#q8-min", "#q8-max", "#q9-city", "#q9-year", "#q10-campus", "#q10-budget", "#q10-beds"];
     controls.forEach((selector) => {
@@ -1043,6 +1253,7 @@ async function loadData() {
     renderInteractiveAnswers(sales, cityKeys);
     document.querySelector("#answers").hidden = false;
     document.querySelector("#explorer").hidden = false;
+    document.querySelector("#insights").hidden = false;
     status.hidden = true;
   } catch (error) {
     status.classList.add("error");
@@ -1050,4 +1261,5 @@ async function loadData() {
   }
 }
 
+installChartTooltips();
 loadData();
