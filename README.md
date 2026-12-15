@@ -10,11 +10,11 @@ GitHub Pages publishes the repository root using `.github/workflows/pages.yml`. 
 
 | Path | What it is |
 |---|---|
-| `index.html` | The site structure, ten question sections, and Insights. |
+| `index.html` | The site structure, ten question sections, Explore the sales, and Insights. |
 | `data/college_town_home_sales.csv` | The dataset, version 1.0: 35,442 rows. Your site reads this file. |
 | `data/college_town_home_sales.xlsx`, `.sqlite`, `.duckdb`, `.parquet` | The same data in Excel, SQLite, DuckDB and Parquet formats, with identical values |
 | `docs/data_description_sheet.md` | What every column means, and five problems in the data |
-| `assets/site.js` | CSV parsing, calculations, interactive controls, SVG charts, and the sale-location plot |
+| `assets/site.js` | CSV parsing, calculations, interactive controls, SVG charts, explorer filters, and the sale-location plot |
 | `assets/site.css` | Responsive site styling |
 | `assets/fonts/` | Self-hosted DejaVu Sans fonts and their license |
 | `.github/workflows/pages.yml` | Publishes the repository root to GitHub Pages. |
@@ -22,6 +22,8 @@ GitHub Pages publishes the repository root using `.github/workflows/pages.yml`. 
 ## What this site is for
 
 The site compares sale prices, price distributions, annual price changes, days on market, and property-tax burden across college towns. Visitors can also explore prices and market timing by bedrooms and price range, monthly sales by city and year, and campus distance by budget and bedroom count.
+
+**Explore the sales** lets visitors filter individual sales by campus, city, year, bedrooms, garage, basement, fireplace, sale price, and living area. It includes a plotted sale-location map, a two-area comparison, a sortable and paginated sales table, and shareable filter links. The site also provides light and dark themes.
 
 ## Live site
 
