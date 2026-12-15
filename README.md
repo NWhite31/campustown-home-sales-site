@@ -2,7 +2,7 @@
 
 ## About this site
 
-This site answers ten questions about 35,442 completed sales around 11 university campuses, covering 18 cities and towns. It calculates its results in the browser from `data/college_town_home_sales.csv`; Q7–Q10 update when visitors change their controls.
+This site answers ten questions about 35,442 completed sales around 11 university campuses, covering 18 cities and towns. It calculates its results in the browser from `data/college_town_home_sales.csv`; Q7–Q10 update when visitors change their controls. The Insights section also compares results before and after the documented sale-price rule and reflects on using a coding agent for this project.
 
 ## Publishing
 
@@ -10,12 +10,13 @@ GitHub Pages publishes the repository root using `.github/workflows/pages.yml`. 
 
 | Path | What it is |
 |---|---|
-| `index.html` | The site structure and ten question sections. |
+| `index.html` | The site structure, ten question sections, and Insights. |
 | `data/college_town_home_sales.csv` | The dataset, version 1.0: 35,442 rows. Your site reads this file. |
 | `data/college_town_home_sales.xlsx`, `.sqlite`, `.duckdb`, `.parquet` | The same data in Excel, SQLite, DuckDB and Parquet formats, with identical values |
 | `docs/data_description_sheet.md` | What every column means, and five problems in the data |
-| `assets/site.js` | CSV parsing, calculations, interactive controls, and SVG charts |
+| `assets/site.js` | CSV parsing, calculations, interactive controls, SVG charts, and the sale-location plot |
 | `assets/site.css` | Responsive site styling |
+| `assets/fonts/` | Self-hosted DejaVu Sans fonts and their license |
 | `.github/workflows/pages.yml` | Publishes the repository root to GitHub Pages. |
 
 ## What this site is for
@@ -32,7 +33,7 @@ Graded answers use sale prices from $10,000 to $5,000,000 inclusive, except Q2 a
 
 ## Tools we used
 
-Plain HTML, CSS, and JavaScript. Charts are rendered as inline SVG; no build step or external chart library is required.
+Plain HTML, CSS, and JavaScript. Charts are rendered as inline SVG and Canvas; no build step or external chart library is required.
 
 ## Citation
 

@@ -226,8 +226,8 @@
 
       <div class="explorer-grid">
         <section class="explorer-card" aria-labelledby="map-title">
-          <h3 id="map-title">City locations</h3>
-          <p class="muted">Each point is placed at the city's median sale latitude and longitude. Select a point to filter by that city.</p>
+          <h3 id="map-title">Sale locations</h3>
+          <p class="muted">Each dot represents one recorded sale. Use the city filter to zoom in and highlight that city's locations; clear it to see every town.</p>
           <div id="explore-map" class="explore-map"></div>
         </section>
         <section class="explorer-card comparison" aria-labelledby="comparison-title">
@@ -255,9 +255,23 @@
       <section class="methods" aria-labelledby="methods-title">
         <h3 id="methods-title">Data and methods</h3>
         <p>Prices include sales from $10,000 through $5,000,000, inclusive, matching the site's stated price rule. Counts and medians use the current filters. Days on market is the number of calendar days from list date to contract date; it is not sale date minus list date, and records missing either date are excluded from that calculation.</p>
-        <p>Blank garage, basement, or fireplace values are treated as unknown, not as “No.” Missing living area remains included when its full range is selected and is excluded when a narrower area range is applied. Cities on the map use median latitude and longitude from their sales. The source does not report campus coordinates.</p>
+        <p>Blank garage, basement, or fireplace values are treated as unknown, not as “No.” Missing living area remains included when its full range is selected and is excluded when a narrower area range is applied. The map plots each sale at its reported coordinates, with a latitude-adjusted longitude axis; choosing a city zooms to and highlights that city's sales. The source does not report campus coordinates.</p>
         <p>Source: <cite>College-town home sales dataset, version 1.0 (2026), University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.</cite> See <a href="docs/data_description_sheet.md">the data description sheet</a> for field definitions and known limitations.</p>
       </section>
+    </section>
+
+    <section id="insights" class="question insights" aria-labelledby="insights-title" hidden>
+      <div class="eyebrow">What the data shows</div>
+      <h2 id="insights-title">Insights</h2>
+      <article class="insight" aria-labelledby="insight-quality-title">
+        <h3 id="insight-quality-title">P1. Data quality: implausible sale prices</h3>
+        <p>Sale prices include a handful of values the data guide flags as impossible, from <strong id="insight-min-price">—</strong> to <strong id="insight-max-price">—</strong>. I apply the site's stated inclusive rule: retain prices from $10,000 through $5,000,000 and exclude prices outside that range. The rule removes <strong id="insight-excluded-count">—</strong> sales: <strong id="insight-below-count">—</strong> below $10,000 and <strong id="insight-above-count">—</strong> above $5,000,000. The table shows how that decision changes the full-sample mean and median. Across all rows, the mean is <strong id="insight-all-mean">—</strong> and median <strong id="insight-all-median">—</strong>; within the rule, the mean is <strong id="insight-rule-mean">—</strong> and median <strong id="insight-rule-median">—</strong>. Thus the mean falls <strong id="insight-mean-change">—</strong>, while the median does not move. Even a small number of extreme records can pull an average upward, while the middle observation remains stable. The rule is used for most questions and the interactive explorer; Q2 and the all-row side of Q3 intentionally keep every price so visitors can see the effect rather than hide it. This is a policy choice, not proof that every retained price is accurate: plausible-range sales can still contain errors, and the source values are unverified. Keeping the cutoff, excluded counts, and before-and-after summary visible makes the decision reproducible.</p>
+        <div class="table-wrap" id="insight-price-table"></div>
+      </article>
+      <article class="insight" aria-labelledby="insight-agent-title">
+        <h3 id="insight-agent-title">P2. Working with a coding agent</h3>
+        <p>In this project, I worked as a coding agent inside the site repository, rather than exploring a notebook dataframe. That changed the work: the data guide and the code that renders the answers were available together, so I could check the $10,000–$5,000,000 rule against actual rows and carry one definition into both analysis and the page. I measured <strong id="insight-agent-below">—</strong> low-price and <strong id="insight-agent-above">—</strong> high-price exclusions, then verified the mean changed from <strong id="insight-agent-all-mean">—</strong> to <strong id="insight-agent-rule-mean">—</strong> while the median stayed <strong id="insight-agent-median">—</strong>. In a notebook, that check is a quick groupby and a table; here the extra step is making sure the browser calculations, prose, formatting, and displayed table all agree. The agent workflow was useful for connecting those layers—for example, replacing a city-coordinate summary with a plotted view of all sale locations while preserving the existing filters. It also makes review essential: generated language can sound confident even when thresholds or units are wrong, so I used the CSV and data guide as checks instead of trusting prose. For a one-off exploratory analysis, I would prefer pandas or SQL in a notebook; for this project, I prefer the coding agent for turning verified calculations into a working site, with a notebook still useful for independent inspection.</p>
+      </article>
     </section>
 
     <footer>
@@ -265,5 +279,6 @@
       <p>All calculations use the supplied dataset; cities are not deduplicated by street address.</p>
     </footer>
   </main>
+  <div id="chart-tooltip" class="chart-tooltip" role="tooltip" aria-hidden="true" hidden></div>
 </body>
 </html>
