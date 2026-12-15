@@ -27,7 +27,7 @@ The site compares sale prices, price distributions, annual price changes, days o
 
 ## Live site
 
-The site is published through GitHub Pages after the workflow runs successfully on `main`.
+[Visit the live site](https://nwhite31.github.io/campustown-home-sales-site/).
 
 ## Data notes
 
@@ -35,7 +35,7 @@ Graded answers use sale prices from $10,000 to $5,000,000 inclusive, except Q2 a
 
 ## Tools we used
 
-Plain HTML, CSS, and JavaScript. Charts are rendered as inline SVG and Canvas; no build step or external chart library is required.
+Built with the GitHub Copilot coding agent using plain HTML, CSS, and JavaScript. Charts are rendered as inline SVG and Canvas; no build step or external chart library is required.
 
 ## Citation
 
