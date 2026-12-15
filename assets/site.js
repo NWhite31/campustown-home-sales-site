@@ -1261,5 +1261,33 @@ async function loadData() {
   }
 }
 
+function initSectionNavigation() {
+  const links = [...document.querySelectorAll(".site-ribbon a[href^='#']:not([href='#main-content'])")];
+  const targets = links
+    .map((link) => document.querySelector(link.getAttribute("href")))
+    .filter((target) => target);
+
+  const setCurrent = (target) => {
+    links.forEach((link) => {
+      if (link.getAttribute("href") === `#${target.id}`) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+  };
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+      if (visible[0]) setCurrent(visible[0].target);
+    }, { rootMargin: "-20% 0px -65% 0px", threshold: [0, 0.25, 0.5] });
+    targets.forEach((target) => observer.observe(target));
+  }
+}
+
+initSectionNavigation();
 installChartTooltips();
 loadData();

@@ -43,6 +43,19 @@ body {
   line-height: 1.5;
 }
 
+.skip-link {
+  background: var(--ink);
+  border-radius: 0 0 0.4rem 0.4rem;
+  color: var(--surface);
+  left: 1rem;
+  padding: 0.65rem 0.9rem;
+  position: fixed;
+  top: -4rem;
+  z-index: 30;
+}
+
+.skip-link:focus { top: 0; }
+
 .site-ribbon {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -57,9 +70,18 @@ body {
   display: flex;
   gap: 0.35rem;
   margin: 0 auto;
-  max-width: 76rem;
+  max-width: 82rem;
   overflow-x: auto;
-  padding: 0.55rem 1.25rem;
+  padding: 0.45rem 1.25rem;
+}
+
+.nav-label {
+  color: var(--muted);
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .site-ribbon a {
@@ -68,29 +90,35 @@ body {
   flex: 0 0 auto;
   font-size: 0.85rem;
   font-weight: 700;
-  padding: 0.45rem 0.55rem;
+  padding: 0.55rem 0.65rem;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .site-ribbon a:hover { background: var(--accent-light); }
+.site-ribbon a[aria-current="location"] {
+  background: var(--accent-light);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
 .site-ribbon .secondary-button { flex: 0 0 auto; margin-left: auto; }
 
 .page {
-  max-width: 76rem;
+  max-width: 82rem;
   margin: 0 auto;
-  padding: 3rem 1.25rem 4rem;
+  padding: 2.5rem 1.25rem 4rem;
 }
 
 .hero {
-  max-width: 52rem;
-  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1.5rem;
+  max-width: none;
+  padding: 0.25rem 0 1.5rem;
   scroll-margin-top: 4.5rem;
 }
 
 .eyebrow {
   color: var(--accent);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -98,8 +126,9 @@ body {
 
 h1 {
   margin: 0.4rem 0 0.8rem;
-  font-size: clamp(2.2rem, 5vw, 3.8rem);
-  line-height: 1.05;
+  max-width: 52rem;
+  font-size: clamp(2.15rem, 5vw, 3.5rem);
+  line-height: 1.08;
 }
 
 h2 {
@@ -109,10 +138,10 @@ h2 {
 }
 
 .intro {
-  max-width: 45rem;
+  max-width: 48rem;
   margin: 0;
   color: var(--muted);
-  font-size: 1.1rem;
+  font-size: 1.08rem;
 }
 
 .overview,
@@ -127,9 +156,9 @@ h2 {
 .overview {
   display: grid;
   gap: 1.5rem;
-  grid-template-columns: minmax(15rem, 0.8fr) minmax(25rem, 1.2fr);
+  grid-template-columns: minmax(15rem, 0.75fr) minmax(25rem, 1.25fr);
   margin-bottom: 1.5rem;
-  padding: 1.4rem;
+  padding: 1.5rem;
 }
 
 .overview h2 { margin-top: 0.3rem; }
@@ -145,8 +174,9 @@ h2 {
 
 .stats div {
   background: var(--accent-light);
+  border-left: 3px solid var(--accent);
   border-radius: 0.55rem;
-  padding: 0.8rem 1rem;
+  padding: 0.85rem 1rem;
 }
 
 .stats dt {
@@ -183,8 +213,8 @@ h2 {
 }
 
 .question {
-  margin: 1rem 0;
-  padding: clamp(1rem, 3vw, 1.5rem);
+  margin: 1.25rem 0;
+  padding: clamp(1.1rem, 3vw, 1.65rem);
 }
 
 .question-head {
@@ -193,9 +223,12 @@ h2 {
   gap: 0.8rem;
 }
 
+.question-head h2 { max-width: 48rem; }
+
 .question-number {
   align-items: center;
   background: var(--accent-light);
+  border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--accent-dark);
   display: inline-flex;
@@ -208,9 +241,13 @@ h2 {
 }
 
 .answer {
-  font-size: 1.02rem;
-  font-weight: 650;
-  margin: 0.9rem 0 0.35rem;
+  background: var(--accent-light);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.45rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 1rem 0 0.45rem;
+  padding: 0.75rem 0.9rem;
 }
 
 .question > .muted {
@@ -319,6 +356,7 @@ th {
 }
 
 td { border-top: 1px solid var(--line); }
+tbody tr:nth-child(even) td { background: rgb(29 42 53 / 2.5%); }
 td.numeric, th.numeric { text-align: right; white-space: nowrap; }
 tbody tr:first-child td { border-top: 0; }
 
@@ -370,7 +408,13 @@ footer {
 footer p { margin: 0.35rem 0; }
 
 @media (max-width: 46rem) {
+  html { scroll-padding-top: 4.1rem; }
+  .nav-label { display: none; }
+  .site-ribbon-inner { padding: 0.35rem 0.75rem; }
   .page { padding: 2rem 0.9rem 3rem; }
+  .hero { padding-bottom: 1.15rem; }
+  h1 { font-size: clamp(1.9rem, 10vw, 2.5rem); }
+  .intro { font-size: 1rem; }
   .overview { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .data-note { grid-column: auto; }
