@@ -1,17 +1,17 @@
 :root {
   color-scheme: light;
-  --ink: #1d2a35;
-  --muted: #5f6f7a;
-  --line: #d7e0e5;
+  --ink: #13294b;
+  --muted: #59667a;
+  --line: #d8dee8;
   --surface: #ffffff;
-  --background: #f3f7f8;
-  --accent: #0c6b72;
-  --accent-dark: #174e53;
-  --accent-light: #dff1f0;
-  --positive: #0c6b72;
-  --negative: #bb5c3c;
-  --chart-axis: #8ea1a9;
-  --chart-secondary: #8ca9ac;
+  --background: #f5f6f8;
+  --accent: #13294b;
+  --accent-dark: #13294b;
+  --accent-light: #eef1f6;
+  --positive: #13294b;
+  --negative: #ff5f05;
+  --chart-axis: #7a8799;
+  --chart-secondary: #6f7f99;
   --chart-point-outline: #ffffff;
 }
 
@@ -206,9 +206,9 @@ h2 {
 }
 
 .status.error {
-  background: #fff0ec;
+  background: #fff3ec;
   border-left: 4px solid var(--negative);
-  color: #73351f;
+  color: #7a2e08;
   padding: 0.9rem 1rem;
 }
 
@@ -395,7 +395,7 @@ input {
 input[type="number"] { width: 12rem; }
 select:hover, input:hover { border-color: var(--accent); }
 select:focus-visible, input:focus-visible, button:focus-visible {
-  outline: 3px solid #76b8bb;
+  outline: 3px solid #ff8a4c;
   outline-offset: 2px;
 }
 
@@ -458,7 +458,7 @@ footer p { margin: 0.35rem 0; }
 }
 
 .secondary-button:hover { background: var(--accent-light); }
-.secondary-button:focus-visible { outline: 3px solid #76b8bb; outline-offset: 2px; }
+.secondary-button:focus-visible { outline: 3px solid #ff8a4c; outline-offset: 2px; }
 .secondary-button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .filter-panel {
@@ -630,19 +630,19 @@ footer p { margin: 0.35rem 0; }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e5eef1;
-  --muted: #adbdc5;
-  --line: #40515a;
-  --surface: #1d2a35;
-  --background: #111a20;
-  --accent: #70c5c6;
-  --accent-dark: #a4e0df;
-  --accent-light: #263f46;
-  --positive: #70c5c6;
-  --negative: #f08a68;
-  --chart-axis: #80939c;
-  --chart-secondary: #6f8c91;
-  --chart-point-outline: #1d2a35;
+  --ink: #f4f6fa;
+  --muted: #bdc6d4;
+  --line: #43536e;
+  --surface: #13294b;
+  --background: #0b1933;
+  --accent: #ff7a32;
+  --accent-dark: #ffc29f;
+  --accent-light: #263b5c;
+  --positive: #ff7a32;
+  --negative: #ff8a4c;
+  --chart-axis: #9aa7ba;
+  --chart-secondary: #7f94b2;
+  --chart-point-outline: #13294b;
 }
 
 :root[data-theme="dark"] .controls,
